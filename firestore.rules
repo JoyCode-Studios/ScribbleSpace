@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check if a user is the owner of a whiteboard
+    function isOwner(boardId) {
+      return get(/databases/$(database)/documents/whiteboards/$(boardId)).data.ownerId == request.auth.uid;
+    }
+
+    // Helper function to check if a whiteboard is public
+    function isPublic(boardId) {
+      return get(/databases/$(database)/documents/whiteboards/$(boardId)).data.privacy == 'public_edit';
+    }
+
+    match /whiteboards/{boardId} {
+      // Owners can read, write, and delete their own boards
+      // Any authenticated user can create a new board
+      allow read, update, delete: if isOwner(boardId);
+      allow create: if request.auth != null;
+
+      // Allow public read access if the board is public
+      allow get: if isPublic(boardId);
+
+      // Rules for subcollections
+      match /{collection}/{document=**} {
+          // Allow access if the user is the owner OR if the board is public
+          allow read, write: if isOwner(boardId) || isPublic(boardId);
+      }
+    }
+  }
+}
